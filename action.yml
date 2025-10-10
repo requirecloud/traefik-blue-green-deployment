@@ -1,0 +1,49 @@
+name: 'Traefik Blue/Green Deployment'
+description: 'Make Blue/Green Deployment with Traefik'
+
+inputs:
+  operation:
+    description: 'What operation to perform: deploy, test-health, switch'
+    required: true
+    default: 'deploy'
+  build:
+    description: 'Build number, used as Docker image tag'
+    required: true
+    default: '1'
+
+runs:
+
+  using: "composite"
+
+  steps:
+
+    - name: Set GitHub Path
+      run: echo "$GITHUB_ACTION_PATH" >> $GITHUB_PATH
+      shell: bash
+      env:
+        GITHUB_ACTION_PATH: ${{ github.action_path }}
+
+    - name: Setup Tailscale connection
+      uses: tailscale/github-action@v3
+      with:
+        oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+        oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+        tags: tag:ci
+        use-cache: 'true'
+
+    - name: Setup SSH key
+      uses: shimataro/ssh-key-action@v2
+      with:
+        key: ${{ secrets.PRIVATE_SSH_KEY }}
+        known_hosts: ${{ secrets.KNOWN_HOSTS }}
+
+    - name: Perform operation
+      run: BUILD=${{ inputs.build }} ${{ inputs.operation }}.sh
+      shell: bash
+      id: operation
+
+outputs:
+
+  operation-result:
+    description: "Output from operation"
+    value: ${{ steps.operation.outputs.WHAT }}
